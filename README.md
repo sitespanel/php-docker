@@ -11,7 +11,7 @@ High-performance, production-ready **PHP-FPM** and **PHP-CLI** Docker images, pa
 
 ## ✨ Why These Images?
 
-*   **Batteries Included**: 50+ optimized PHP extensions, Composer, WP-CLI, and a configurable Node.js version (defaults to 24).
+*   **Batteries Included**: 50+ optimized PHP extensions, Composer and WP-CLI. Node.js is not in this image: an application builds its assets with the publisher's official `node` image, on the Node.js line it needs.
 *   **Production Optimized**: Built on official `php` trixie bases with `php.ini-production` settings.
 *   **Multi-Version**: Maintained builds for PHP 8.3, 8.4 and 8.5.
 *   **CI/CD Ready**: Lightweight and perfect for automated build pipelines.
@@ -64,19 +64,17 @@ docker run --rm -v $(pwd):/app ghcr.io/sitespanel/php:8.4-cli php your-script.ph
 
 ## Building Locally
 
-If you need to customize the images, you can build them locally. This is useful for changing the Node.js version or adding build-time dependencies.
+If you need to customize the images, you can build them locally. This is useful for adding build-time dependencies.
 
 Clone the repository and use the `--build-arg` flag (every build argument is listed in [EXTENSIONS.md](EXTENSIONS.md#build-arguments)):
 ```bash
 git clone https://github.com/sitespanel/php-docker.git
 cd php-docker
 
-# Build a PHP 8.4 image with Node.js 22
+# Build a PHP 8.4 image
 docker build . \
   --build-arg PHP_VERSION=8.4 \
   --build-arg IMAGE_TYPE=fpm \
-  --build-arg NODE_VERSION=22 \
-  --build-arg NODE_PACKAGE_VERSION=<a 22.x package from deb.nodesource.com> \
   -t my-custom-php:8.4-fpm
 ```
 
@@ -94,7 +92,6 @@ We include everything you need for modern development. **Every extension and too
 ### Essential Tools
 *   **Composer** (Latest)
 *   **WP-CLI** (WordPress command-line support)
-*   **Node.js** (Configurable via build arg, defaults to v24)
 *   **System Tools**: the MariaDB client (`mariadb`, `mariadb-dump`, also linked as `mysql` and `mysqldump`), `acl`, `ffmpeg`, `zip/unzip`.
 *   **Not included**: `supervisor` and `cron`; run workers and schedulers as separate containers.
 
@@ -137,9 +134,6 @@ FROM ghcr.io/sitespanel/php:8.4-fpm
 RUN install-php-extensions my-custom-extension
 ```
 
-**Q: Why Node.js v24?**
-A: We prioritize stability and long-term support. Node.js 24 is excellent for modern build tooling like Vite, Webpack, or TailwindCSS.
-
 **Q: How do I manage queues or background processes?**
 A: Run them as separate containers from the same image with their own command (for example `php artisan queue:work`); the images no longer include `supervisor` or `cron`.
 
@@ -172,4 +166,4 @@ If you have suggestions, find a bug, or want to request a new extension, please 
 
 ## Licence
 
-MIT for this repository's build files ([LICENSE](LICENSE)). The image packages PHP (the PHP License 3.01), its extensions, Composer (MIT), Node.js and Debian packages, each under its own licence (`/usr/share/doc/*/copyright` in the image for the Debian ones).
+MIT for this repository's build files ([LICENSE](LICENSE)). The image packages PHP (the PHP License 3.01), its extensions, Composer (MIT) and Debian packages, each under its own licence (`/usr/share/doc/*/copyright` in the image for the Debian ones).

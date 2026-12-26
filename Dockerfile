@@ -2,17 +2,6 @@
 ARG PHP_VERSION=8.4
 # Use a build-time argument to specify the PHP variant (e.g., fpm, cli). Defaulting to fpm.
 ARG IMAGE_TYPE=fpm
-# Use a build-time argument to specify the Node.js version. Defaulting to 24.
-ARG NODE_VERSION=24
-# Exact NodeSource package of that Node.js line (24.22.3, NodeSource node_24.x, read 2026-11-21: fixes the CVEs of the 2026-11-11 Node.js security release).
-ARG NODE_PACKAGE_VERSION=24.22.3-1nodesource1
-# npm replaces the one bundled with Node: npm 11.19.1 (Node 24.22.1) still bundles
-# brace-expansion and undici releases with high CVEs; npm 12.2.2 (2026-11-04) bundles
-# undici 6.29.1 and brace-expansion 5.0.12, which fix them (read from the package on
-# 2026-11-08; npm 12.2.1 still bundled undici 6.29.0).
-ARG NPM_VERSION=12.2.2
-# Fingerprint of the NodeSource repository signing key (deb.nodesource.com/gpgkey/nodesource-repo.gpg.key).
-ARG NODE_KEY_FPR=6F71F525282841EEDAF851B42F59B5F99B1BE0B4
 # Debian release of the base image. Only trixie is built; use bookworm here only
 # for a PHP version whose base image has no trixie variant.
 ARG DEBIAN_RELEASE=trixie
@@ -29,17 +18,13 @@ ARG WP_CLI_SHA256=ce34ddd838f7351d6759068d09793f26755463b4a4610a5a5c0a97b68220d8
 FROM php:${PHP_VERSION}-${IMAGE_TYPE}-${DEBIAN_RELEASE}
 
 LABEL org.opencontainers.image.title="php" \
-      org.opencontainers.image.description="PHP-FPM and CLI with 52 extensions, Composer, WP-CLI, the MariaDB client and Node.js" \
+      org.opencontainers.image.description="PHP-FPM and CLI with 52 extensions, Composer, WP-CLI and the MariaDB client" \
       org.opencontainers.image.source="https://github.com/sitespanel/php-docker" \
       org.opencontainers.image.licenses="PHP-3.01"
 
 # Re-declare ARGs to be available in subsequent build stages
 ARG PHP_VERSION
 ARG IMAGE_TYPE
-ARG NODE_VERSION
-ARG NODE_PACKAGE_VERSION
-ARG NPM_VERSION
-ARG NODE_KEY_FPR
 ARG DEBIAN_RELEASE
 ARG MARIADB_SERIES
 ARG MARIADB_KEY_FPR
@@ -61,14 +46,12 @@ RUN set -eu; \
     php -r 'exit(version_compare(PHP_VERSION, $argv[1], ">=") ? 0 : 1);' "$min" \
       || { echo "PHP $(php -r 'echo PHP_VERSION;') is below the fixed release ${min}"; exit 1; }
 
-# ==> 1. Install System Dependencies & Node.js <==
-# Install essential system packages and Node.js in a single layer for efficiency.
+# ==> 1. Install System Dependencies <==
+# Install essential system packages in a single layer.
 # The MariaDB client comes from MariaDB's own repository, whose key is checked
 # against a pinned fingerprint. MariaDB 11.8 and later ship no mysql-named
 # commands, so small wrappers run the mariadb tools under their own names (a
 # bare symlink makes every call print a "Deprecated program name" notice).
-# Node.js comes from NodeSource's apt repository the same way: key checked against
-# a pinned fingerprint, exact package version (no installer script is piped into a shell).
 # Debian security fixes released after the official PHP image was built are applied
 # first (`apt-get upgrade`), so the build's critical-vulnerability scan does not wait
 # for the next upstream rebuild.
@@ -81,9 +64,6 @@ RUN set -eux; \
     curl -fsSL https://mariadb.org/mariadb_release_signing_key.asc -o /etc/apt/keyrings/mariadb.asc; \
     gpg --show-keys --with-colons /etc/apt/keyrings/mariadb.asc | grep -q "^fpr:::::::::${MARIADB_KEY_FPR}:"; \
     . /etc/os-release; \
-    curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key -o /etc/apt/keyrings/nodesource.asc; \
-    gpg --show-keys --with-colons /etc/apt/keyrings/nodesource.asc | grep -q "^fpr:::::::::${NODE_KEY_FPR}:"; \
-    echo "deb [signed-by=/etc/apt/keyrings/nodesource.asc] https://deb.nodesource.com/node_${NODE_VERSION}.x nodistro main" > /etc/apt/sources.list.d/nodesource.list; \
     echo "deb [signed-by=/etc/apt/keyrings/mariadb.asc] https://mirror.mariadb.org/repo/${MARIADB_SERIES}/debian ${VERSION_CODENAME} main" > /etc/apt/sources.list.d/mariadb.list; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
@@ -104,16 +84,12 @@ RUN set -eux; \
         unzip \
         wget \
         zip \
-        ffmpeg \
-        "nodejs=${NODE_PACKAGE_VERSION}"; \
+        ffmpeg; \
     for t in mysql:mariadb mysqldump:mariadb-dump mysqlcheck:mariadb-check mysqladmin:mariadb-admin mysqlimport:mariadb-import mysqlshow:mariadb-show; do \
         printf '#!/bin/bash\nexec -a %s /usr/bin/%s "$@"\n' "${t#*:}" "${t#*:}" > "/usr/bin/${t%%:*}"; \
         chmod 0755 "/usr/bin/${t%%:*}"; \
     done; \
-    npm install -g "npm@${NPM_VERSION}"; \
-    npm cache clean --force; \
-    test "$(npm -v)" = "${NPM_VERSION}"; \
-    rm -rf /var/lib/apt/lists/* /root/.npm
+    rm -rf /var/lib/apt/lists/*
 
 # ==> 2. Install PHP Extensions <==
 # First, copy the main installer utility from the official image

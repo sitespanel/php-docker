@@ -109,7 +109,7 @@ RUN chmod +x /usr/local/bin/install-extensions.sh && \
 
 # ==> 3. Install Global PHP Tools <==
 # Copy Composer from the official image
-COPY --from=composer:2.10.3 /usr/bin/composer /usr/local/bin/composer
+COPY --from=composer:2.11.4 /usr/bin/composer /usr/local/bin/composer
 
 # Add WP-CLI (WordPress Command Line Interface)
 # (a pinned release, verified against its published SHA-256)
